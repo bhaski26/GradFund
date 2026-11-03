@@ -1,6 +1,6 @@
 from datetime import date
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 
@@ -17,23 +17,27 @@ from app.schemas.dashboard import DashboardResponse
 from app.services.financial_metrics_service import (
     calculate_savings_rate,
     calculate_budget_usage,
-    calculate_health_score,
+    calculate_health_score
 )
 
 
 router = APIRouter(
     prefix="/dashboard",
-    tags=["Dashboard"],
+    tags=["Dashboard"]
 )
 
+
+# --------------------------------------------------
+# DASHBOARD
+# --------------------------------------------------
 
 @router.get(
     "/",
-    response_model=DashboardResponse,
+    response_model=DashboardResponse
 )
 def get_dashboard(
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user)
 ):
 
     today = date.today()
@@ -41,32 +45,40 @@ def get_dashboard(
     current_month = today.strftime("%B")
     current_year = today.year
 
-    # ----------------------------
-    # Current Month Budget
-    # ----------------------------
+
+    # ----------------------------------------------
+    # CURRENT MONTH BUDGET
+    # ----------------------------------------------
 
     db_budget = (
         db.query(Budget)
         .filter(
             Budget.user_id == current_user.id,
             Budget.month == current_month,
-            Budget.year == current_year,
+            Budget.year == current_year
         )
         .first()
     )
 
+    # Automatically initialize missing budget
+
     if not db_budget:
-        raise HTTPException(
-            status_code=404,
-            detail=(
-                f"Budget not found for "
-                f"{current_month} {current_year}"
-            ),
+
+        db_budget = Budget(
+            user_id=current_user.id,
+            monthly_limit=0,
+            month=current_month,
+            year=current_year
         )
 
-    # ----------------------------
-    # Current Month Expenses
-    # ----------------------------
+        db.add(db_budget)
+        db.commit()
+        db.refresh(db_budget)
+
+
+    # ----------------------------------------------
+    # CURRENT MONTH EXPENSES
+    # ----------------------------------------------
 
     total_expenses = (
         db.query(
@@ -76,12 +88,12 @@ def get_dashboard(
             Expense.user_id == current_user.id,
             func.extract(
                 "month",
-                Expense.expense_date,
+                Expense.expense_date
             ) == today.month,
             func.extract(
                 "year",
-                Expense.expense_date,
-            ) == current_year,
+                Expense.expense_date
+            ) == current_year
         )
         .scalar()
     )
@@ -89,9 +101,10 @@ def get_dashboard(
     if total_expenses is None:
         total_expenses = 0
 
-    # ----------------------------
-    # Current Month Income
-    # ----------------------------
+
+    # ----------------------------------------------
+    # CURRENT MONTH INCOME
+    # ----------------------------------------------
 
     total_income = (
         db.query(
@@ -100,7 +113,7 @@ def get_dashboard(
         .filter(
             Income.user_id == current_user.id,
             Income.month == current_month,
-            Income.year == current_year,
+            Income.year == current_year
         )
         .scalar()
     )
@@ -108,9 +121,10 @@ def get_dashboard(
     if total_income is None:
         total_income = 0
 
-    # ----------------------------
-    # Financial Metrics
-    # ----------------------------
+
+    # ----------------------------------------------
+    # FINANCIAL METRICS
+    # ----------------------------------------------
 
     remaining_budget = (
         db_budget.monthly_limit
@@ -124,26 +138,28 @@ def get_dashboard(
 
     savings_rate = calculate_savings_rate(
         total_income,
-        total_expenses,
+        total_expenses
     )
 
     usage_percentage = calculate_budget_usage(
         db_budget.monthly_limit,
-        total_expenses,
+        total_expenses
     )
 
-    # ----------------------------
-    # Financial Health Score
-    # ----------------------------
+
+    # ----------------------------------------------
+    # FINANCIAL HEALTH SCORE
+    # ----------------------------------------------
 
     health_score = calculate_health_score(
         usage_percentage,
-        savings_rate,
+        savings_rate
     )
 
-    # ----------------------------
-    # Financial Status
-    # ----------------------------
+
+    # ----------------------------------------------
+    # FINANCIAL STATUS
+    # ----------------------------------------------
 
     if health_score >= 90:
         financial_status = "Excellent"
@@ -157,11 +173,21 @@ def get_dashboard(
     else:
         financial_status = "Critical"
 
-    # ----------------------------
-    # Budget Status
-    # ----------------------------
 
-    if usage_percentage < 80:
+    # ----------------------------------------------
+    # BUDGET STATUS
+    # ----------------------------------------------
+
+    if db_budget.monthly_limit <= 0:
+
+        budget_status = "Budget Not Set"
+
+        message = (
+            "Your monthly budget has not been set yet. "
+            "Set your budget and start tracking your finances."
+        )
+
+    elif usage_percentage < 80:
 
         budget_status = "Within Budget"
 
@@ -195,9 +221,10 @@ def get_dashboard(
             f"₹{abs(remaining_budget):.2f}."
         )
 
-    # ----------------------------
-    # Response
-    # ----------------------------
+
+    # ----------------------------------------------
+    # RESPONSE
+    # ----------------------------------------------
 
     return DashboardResponse(
         monthly_limit=db_budget.monthly_limit,
@@ -210,5 +237,5 @@ def get_dashboard(
         health_score=health_score,
         financial_status=financial_status,
         budget_status=budget_status,
-        message=message,
+        message=message
     )

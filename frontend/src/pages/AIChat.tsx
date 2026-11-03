@@ -29,6 +29,7 @@ export default function AI() {
                 <AIChat
                     messages={messages}
                     loading={loading}
+                    onSendMessage={sendMessage}
                 />
 
                 {error && (
