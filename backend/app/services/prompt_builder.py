@@ -7,12 +7,13 @@ from app.services.chat_memory_service import (
 def build_financial_prompt(
     question,
     context: FinancialContext,
-    highest_category,
-    category_percentage,
+    highest_category=None,
+    category_percentage=0,
     category_transactions=None,
+    user_id: int = 0,
 ):
 
-    history = get_history()
+    history = get_history(user_id=user_id)
 
     conversation = ""
 

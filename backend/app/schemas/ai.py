@@ -1,9 +1,17 @@
-from pydantic import BaseModel
 from enum import Enum
+from pydantic import BaseModel, Field, field_validator
 
 
 class AIQuestion(BaseModel):
-    question: str
+    question: str = Field(min_length=1, max_length=2000)
+
+    @field_validator("question")
+    @classmethod
+    def strip_question(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Question cannot be empty")
+        return cleaned
 
 
 class AIResponse(BaseModel):

@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
 
 import {
     getExpenses,
@@ -6,101 +7,95 @@ import {
     updateExpense,
     deleteExpense,
 } from "@/services/expenses";
-
 import type {
     Expense,
     CreateExpenseRequest,
     UpdateExpenseRequest,
 } from "@/types/expense";
+import { getErrorMessage } from "@/utils/getErrorMessage";
 
-export function useExpenses(
-    month?: number,
-    year?: number
-) {
+export function useExpenses(month?: number, year?: number) {
     const [expenses, setExpenses] = useState<Expense[]>([]);
-    const [loading, setLoading] = useState(false);
+    const [loading, setLoading] = useState(true);
+    const [mutating, setMutating] = useState(false);
     const [error, setError] = useState("");
 
-    async function fetchExpenses() {
+    const fetchExpenses = useCallback(async () => {
         setLoading(true);
         setError("");
 
         try {
             const data = await getExpenses(month, year);
             setExpenses(data);
-        } catch (err: any) {
-            setError(
-                err.response?.data?.detail ??
-                    "Failed to load expenses."
-            );
+        } catch (err: unknown) {
+            setError(getErrorMessage(err, "Failed to load expenses."));
         } finally {
             setLoading(false);
         }
-    }
+    }, [month, year]);
 
-    async function addExpense(
-        data: CreateExpenseRequest
-    ) {
-        setLoading(true);
+    async function addExpense(data: CreateExpenseRequest) {
+        setMutating(true);
         setError("");
 
         try {
             await createExpense(data);
             await fetchExpenses();
-        } catch (err: any) {
-            setError(
-                err.response?.data?.detail ??
-                    "Failed to create expense."
-            );
+            toast.success("Expense recorded");
+        } catch (err: unknown) {
+            const msg = getErrorMessage(err, "Failed to create expense.");
+            setError(msg);
+            toast.error(msg);
+            throw err;
         } finally {
-            setLoading(false);
+            setMutating(false);
         }
     }
 
-    async function editExpense(
-        id: number,
-        data: UpdateExpenseRequest
-    ) {
-        setLoading(true);
+    async function editExpense(id: number, data: UpdateExpenseRequest) {
+        setMutating(true);
         setError("");
 
         try {
             await updateExpense(id, data);
             await fetchExpenses();
-        } catch (err: any) {
-            setError(
-                err.response?.data?.detail ??
-                    "Failed to update expense."
-            );
+            toast.success("Expense updated");
+        } catch (err: unknown) {
+            const msg = getErrorMessage(err, "Failed to update expense.");
+            setError(msg);
+            toast.error(msg);
+            throw err;
         } finally {
-            setLoading(false);
+            setMutating(false);
         }
     }
 
     async function removeExpense(id: number) {
-        setLoading(true);
+        setMutating(true);
         setError("");
 
         try {
             await deleteExpense(id);
             await fetchExpenses();
-        } catch (err: any) {
-            setError(
-                err.response?.data?.detail ??
-                    "Failed to delete expense."
-            );
+            toast.success("Expense deleted");
+        } catch (err: unknown) {
+            const msg = getErrorMessage(err, "Failed to delete expense.");
+            setError(msg);
+            toast.error(msg);
+            throw err;
         } finally {
-            setLoading(false);
+            setMutating(false);
         }
     }
 
     useEffect(() => {
-        fetchExpenses();
-    }, [month, year]);
+        void fetchExpenses();
+    }, [fetchExpenses]);
 
     return {
         expenses,
         loading,
+        mutating,
         error,
         fetchExpenses,
         addExpense,

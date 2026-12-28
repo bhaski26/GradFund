@@ -1,10 +1,9 @@
-import DashboardLayout from "@/components/layout/DashboardLayout";
 import { useEffect } from "react";
 
+import DashboardLayout from "@/components/layout/DashboardLayout";
 import AIHeader from "@/components/ai/AIHeader";
 import AIChat from "@/components/ai/AIChat";
 import AIInput from "@/components/ai/AIInput";
-
 import { useAI } from "@/hooks/useAI";
 
 export default function AI() {
@@ -18,13 +17,13 @@ export default function AI() {
     } = useAI();
 
     useEffect(() => {
-        loadInitialAdvice();
-    }, []);
+        void loadInitialAdvice();
+    }, [loadInitialAdvice]);
 
     return (
-        <DashboardLayout>
-            <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-xl border bg-white shadow-sm">
-                <AIHeader onClear={clearChat} />
+        <DashboardLayout fullHeight>
+            <div className="flex h-[calc(100vh-8.5rem)] min-h-[500px] flex-col overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-xs">
+                <AIHeader onClear={clearChat} disabled={loading} />
 
                 <AIChat
                     messages={messages}
@@ -33,15 +32,15 @@ export default function AI() {
                 />
 
                 {error && (
-                    <div className="border-t bg-red-50 px-6 py-3 text-center text-sm text-red-600">
+                    <div
+                        role="alert"
+                        className="border-t border-rose-200 bg-rose-50 px-5 py-2.5 text-center text-xs font-medium text-rose-700"
+                    >
                         {error}
                     </div>
                 )}
 
-                <AIInput
-                    onSend={sendMessage}
-                    loading={loading}
-                />
+                <AIInput onSend={sendMessage} loading={loading} />
             </div>
         </DashboardLayout>
     );

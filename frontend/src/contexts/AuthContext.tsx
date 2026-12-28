@@ -1,96 +1,99 @@
-import {
-    createContext,
-    useContext,
-    useEffect,
-    useState,
-} from "react";
-
+import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
-interface AuthContextType {
-    token: string | null;
-    isAuthenticated: boolean;
-    login: (token: string) => void;
-    logout: () => void;
-}
-
-const AuthContext = createContext<AuthContextType | undefined>(
-    undefined
-);
+import { getCurrentUser, type AuthUser } from "@/services/auth";
+import { AuthContext } from "./authContextValue";
 
 interface AuthProviderProps {
     children: ReactNode;
 }
 
-export function AuthProvider({
-    children,
-}: AuthProviderProps) {
-
-    const [token, setToken] = useState<string | null>(
-        null
+export function AuthProvider({ children }: AuthProviderProps) {
+    const [token, setToken] = useState<string | null>(() =>
+        localStorage.getItem("access_token")
+    );
+    const [user, setUser] = useState<AuthUser | null>(null);
+    const [authLoading, setAuthLoading] = useState<boolean>(() =>
+        Boolean(localStorage.getItem("access_token"))
     );
 
-    useEffect(() => {
-
-        const storedToken =
-            localStorage.getItem("access_token");
-
-        if (storedToken) {
-            setToken(storedToken);
-        }
-
-    }, []);
-
-    function login(token: string) {
-
-        localStorage.setItem(
-            "access_token",
-            token
-        );
-
-        setToken(token);
-
-    }
-
-    function logout() {
+    const logout = useCallback(() => {
         localStorage.removeItem("access_token");
         localStorage.removeItem("user_email");
-
         setToken(null);
-    }
+        setUser(null);
+        setAuthLoading(false);
+    }, []);
+
+    const refreshUser = useCallback(async () => {
+        const storedToken = localStorage.getItem("access_token");
+        if (!storedToken) {
+            setUser(null);
+            setAuthLoading(false);
+            return;
+        }
+
+        try {
+            const profile = await getCurrentUser();
+            setUser(profile);
+        } catch {
+            logout();
+        } finally {
+            setAuthLoading(false);
+        }
+    }, [logout]);
+
+    useEffect(() => {
+        if (token) {
+            setAuthLoading(true);
+            void refreshUser();
+        } else {
+            setUser(null);
+            setAuthLoading(false);
+        }
+    }, [token, refreshUser]);
+
+    useEffect(() => {
+        function handleUnauthorized() {
+            logout();
+        }
+
+        window.addEventListener("gradfund:unauthorized", handleUnauthorized);
+        return () => {
+            window.removeEventListener(
+                "gradfund:unauthorized",
+                handleUnauthorized
+            );
+        };
+    }, [logout]);
+
+    const login = useCallback(async (newToken: string) => {
+        localStorage.setItem("access_token", newToken);
+        setToken(newToken);
+        setAuthLoading(true);
+        try {
+            const profile = await getCurrentUser();
+            setUser(profile);
+        } catch {
+            // Token stored; refreshUser handles invalid token
+        } finally {
+            setAuthLoading(false);
+        }
+    }, []);
 
     return (
-
         <AuthContext.Provider
             value={{
                 token,
-                isAuthenticated: !!token,
+                user,
+                authLoading,
+                isAuthenticated: Boolean(token),
                 login,
                 logout,
+                refreshUser,
             }}
         >
-
             {children}
-
         </AuthContext.Provider>
-
     );
-
-}
-
-export function useAuth() {
-
-    const context =
-        useContext(AuthContext);
-
-    if (!context) {
-
-        throw new Error(
-            "useAuth must be used inside AuthProvider"
-        );
-
-    }
-
-    return context;
-
 }

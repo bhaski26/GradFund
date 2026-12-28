@@ -1,27 +1,31 @@
 import { AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-interface Props {
+interface DashboardErrorProps {
+    message?: string;
     onRetry: () => void;
 }
 
 export default function DashboardError({
+    message,
     onRetry,
-}: Props) {
+}: DashboardErrorProps) {
     return (
-        <div className="flex h-[70vh] flex-col items-center justify-center gap-4 text-center">
-            <AlertTriangle className="h-14 w-14 text-red-500" />
+        <div className="flex min-h-[50vh] flex-col items-center justify-center gap-3 rounded-xl border border-slate-200 bg-white p-8 text-center">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-rose-50 text-rose-600">
+                <AlertTriangle className="h-6 w-6" />
+            </div>
 
-            <h2 className="text-2xl font-bold">
-                Something went wrong
+            <h2 className="text-lg font-semibold text-slate-900">
+                Unable to load dashboard
             </h2>
 
-            <p className="text-slate-500">
-                We couldn't load your dashboard.
+            <p className="max-w-sm text-sm text-slate-500">
+                {message || "We could not retrieve your financial overview right now."}
             </p>
 
-            <Button onClick={onRetry}>
-                Try Again
+            <Button onClick={onRetry} className="mt-2">
+                Try again
             </Button>
         </div>
     );

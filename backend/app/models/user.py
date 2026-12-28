@@ -1,12 +1,8 @@
-from sqlalchemy import (
-    Column,
-    Integer,
-    String,
-    DateTime
-)
-from sqlalchemy.sql import func
-from app.database.session import Base
+from sqlalchemy import Column, DateTime, Integer, String
 from sqlalchemy.orm import relationship
+from sqlalchemy.sql import func
+
+from app.database.session import Base
 
 
 class User(Base):
@@ -15,52 +11,51 @@ class User(Base):
     id = Column(
         Integer,
         primary_key=True,
-        index=True
+        index=True,
     )
 
     full_name = Column(
         String(100),
-        nullable=False
+        nullable=False,
     )
 
     email = Column(
         String(255),
         unique=True,
         nullable=False,
-        index=True
+        index=True,
     )
 
     hashed_password = Column(
         String(255),
-        nullable=False
+        nullable=False,
     )
 
     created_at = Column(
         DateTime(timezone=True),
-        server_default=func.now()
+        server_default=func.now(),
     )
 
     updated_at = Column(
         DateTime(timezone=True),
         server_default=func.now(),
-        onupdate=func.now()
+        onupdate=func.now(),
     )
 
     expenses = relationship(
-    "Expense",
-    back_populates="user",
-    cascade="all, delete-orphan"
-)
+        "Expense",
+        back_populates="user",
+        cascade="all, delete-orphan",
+    )
 
-    budget = relationship(
-    "Budget",
-    back_populates="user",
-    uselist=False,
-    cascade="all, delete-orphan"
-)
+    budgets = relationship(
+        "Budget",
+        back_populates="user",
+        cascade="all, delete-orphan",
+    )
 
     incomes = relationship(
-    "Income",
-    back_populates="user",
-    cascade="all, delete-orphan"
-)
+        "Income",
+        back_populates="user",
+        cascade="all, delete-orphan",
+    )

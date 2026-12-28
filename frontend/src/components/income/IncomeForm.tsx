@@ -3,11 +3,8 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 
-import {
-    incomeSchema,
-    type IncomeFormData,
-} from "@/schemas/incomeSchema";
-
+import { MONTHS } from "@/constants/categories";
+import { incomeSchema, type IncomeFormData } from "@/schemas/incomeSchema";
 import type {
     Income,
     CreateIncomeRequest,
@@ -22,12 +19,21 @@ interface IncomeFormProps {
     editingIncome?: Income | null;
     onCancelEdit?: () => void;
     onAdd: (data: CreateIncomeRequest) => Promise<void>;
-    onEdit: (
-        id: number,
-        data: UpdateIncomeRequest
-    ) => Promise<void>;
+    onEdit: (id: number, data: UpdateIncomeRequest) => Promise<void>;
     loading: boolean;
     error: string;
+}
+
+type IncomeFormInput = z.input<typeof incomeSchema>;
+
+function getDefaultValues(): IncomeFormInput {
+    const today = new Date();
+    return {
+        source: "",
+        amount: "",
+        month: MONTHS[today.getMonth()],
+        year: today.getFullYear(),
+    };
 }
 
 export default function IncomeForm({
@@ -43,15 +49,9 @@ export default function IncomeForm({
         handleSubmit,
         reset,
         formState: { errors },
-    } = useForm<z.input<typeof incomeSchema>, any, IncomeFormData>({
+    } = useForm<IncomeFormInput, unknown, IncomeFormData>({
         resolver: zodResolver(incomeSchema),
-
-        defaultValues: {
-            source: "",
-            amount: 0,
-            month: "",
-            year: new Date().getFullYear(),
-        },
+        defaultValues: getDefaultValues(),
     });
 
     useEffect(() => {
@@ -63,176 +63,152 @@ export default function IncomeForm({
                 year: editingIncome.year,
             });
         } else {
-            reset({
-                source: "",
-                amount: 0,
-                month: "",
-                year: new Date().getFullYear(),
-            });
+            reset(getDefaultValues());
         }
     }, [editingIncome, reset]);
 
     async function onSubmit(data: IncomeFormData) {
-        if (editingIncome) {
-            await onEdit(editingIncome.id, data);
-            onCancelEdit?.();
-            return;
+        try {
+            if (editingIncome) {
+                await onEdit(editingIncome.id, data);
+                onCancelEdit?.();
+                return;
+            }
+
+            await onAdd(data);
+            reset(getDefaultValues());
+        } catch {
+            // Error toast and inline message handled by hook; keep user input intact
         }
-
-        await onAdd(data);
-
-        reset({
-            source: "",
-            amount: 0,
-            month: "",
-            year: new Date().getFullYear(),
-        });
     }
 
     const isEditing = editingIncome !== null;
 
     return (
-        <div className="rounded-3xl border bg-white p-8 shadow-xl">
-            {/* Header */}
-            <div className="mb-8">
-                <h2 className="text-3xl font-bold">
-                    {isEditing ? "Edit Income" : "Add Income"}
+        <div className="rounded-xl border border-slate-200/80 bg-white p-6 shadow-xs">
+            <div className="mb-5">
+                <h2 className="text-base font-semibold text-slate-900">
+                    {isEditing ? "Edit Income Record" : "Add Income"}
                 </h2>
-
-                <p className="mt-2 text-slate-500">
+                <p className="mt-0.5 text-sm text-slate-500">
                     {isEditing
-                        ? "Update your income record."
-                        : "Record your monthly income."}
+                        ? "Update the selected monthly income entry."
+                        : "Record salary, stipend, freelance, or allowance income."}
                 </p>
             </div>
 
-            {/* Error */}
             {error && (
-                <div className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
+                <div
+                    role="alert"
+                    className="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700"
+                >
                     {error}
                 </div>
             )}
 
             <form
                 onSubmit={handleSubmit(onSubmit)}
-                className="space-y-6"
+                className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
             >
-                {/* Source */}
                 <div>
-                    <Label htmlFor="source">
+                    <Label htmlFor="income-source" className="text-slate-700">
                         Income Source
                     </Label>
-
                     <Input
-                        id="source"
-                        placeholder="Salary"
-                        className="mt-2 h-11"
+                        id="income-source"
+                        placeholder="e.g. Internship Stipend"
+                        className="mt-1.5 h-10"
                         {...register("source")}
                     />
-
                     {errors.source && (
-                        <p className="mt-2 text-sm text-red-500">
+                        <p className="mt-1 text-xs text-rose-600">
                             {errors.source.message}
                         </p>
                     )}
                 </div>
 
-                {/* Amount */}
                 <div>
-                    <Label htmlFor="amount">
-                        Amount
+                    <Label htmlFor="income-amount" className="text-slate-700">
+                        Amount (₹)
                     </Label>
-
                     <Input
-                        id="amount"
+                        id="income-amount"
                         type="number"
-                        placeholder="50000"
-                        className="mt-2 h-11"
-                        {...register("amount", {
-                            valueAsNumber: true,
-                        })}
+                        step="0.01"
+                        min="0"
+                        placeholder="e.g. 25000"
+                        className="mt-1.5 h-10"
+                        {...register("amount")}
                     />
-
                     {errors.amount && (
-                        <p className="mt-2 text-sm text-red-500">
+                        <p className="mt-1 text-xs text-rose-600">
                             {errors.amount.message}
                         </p>
                     )}
                 </div>
 
-                {/* Month */}
                 <div>
-                    <Label htmlFor="month">
+                    <Label htmlFor="income-month" className="text-slate-700">
                         Month
                     </Label>
-
                     <select
-                        id="month"
-                        className="mt-2 h-11 w-full rounded-md border border-input bg-background px-3"
+                        id="income-month"
+                        className="mt-1.5 h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-100"
                         {...register("month")}
                     >
-                        <option value="">
-                            Select Month
-                        </option>
-
-                        <option value="January">January</option>
-                        <option value="February">February</option>
-                        <option value="March">March</option>
-                        <option value="April">April</option>
-                        <option value="May">May</option>
-                        <option value="June">June</option>
-                        <option value="July">July</option>
-                        <option value="August">August</option>
-                        <option value="September">September</option>
-                        <option value="October">October</option>
-                        <option value="November">November</option>
-                        <option value="December">December</option>
+                        <option value="">Select month</option>
+                        {MONTHS.map((m) => (
+                            <option key={m} value={m}>
+                                {m}
+                            </option>
+                        ))}
                     </select>
-
                     {errors.month && (
-                        <p className="mt-2 text-sm text-red-500">
+                        <p className="mt-1 text-xs text-rose-600">
                             {errors.month.message}
                         </p>
                     )}
                 </div>
 
-                {/* Year */}
                 <div>
-                    <Label htmlFor="year">
+                    <Label htmlFor="income-year" className="text-slate-700">
                         Year
                     </Label>
-
                     <Input
-                        id="year"
+                        id="income-year"
                         type="number"
-                        className="mt-2 h-11"
-                        {...register("year", {
-                            valueAsNumber: true,
-                        })}
+                        min={2000}
+                        max={2100}
+                        className="mt-1.5 h-10"
+                        {...register("year")}
                     />
-
                     {errors.year && (
-                        <p className="mt-2 text-sm text-red-500">
+                        <p className="mt-1 text-xs text-rose-600">
                             {errors.year.message}
                         </p>
                     )}
                 </div>
 
-                {/* Actions */}
-                <div className="flex gap-3">
+                <div className="flex items-center gap-2.5 sm:col-span-2 lg:col-span-4">
+                    <Button
+                        type="submit"
+                        className="h-10 bg-slate-900 px-5 text-white hover:bg-slate-800"
+                        disabled={loading}
+                    >
+                        {loading
+                            ? "Saving..."
+                            : isEditing
+                              ? "Update Income"
+                              : "Add Income"}
+                    </Button>
+
                     {isEditing && (
                         <Button
                             type="button"
                             variant="outline"
-                            className="h-11 flex-1"
+                            className="h-10"
                             onClick={() => {
-                                reset({
-                                    source: "",
-                                    amount: 0,
-                                    month: "",
-                                    year: new Date().getFullYear(),
-                                });
-
+                                reset(getDefaultValues());
                                 onCancelEdit?.();
                             }}
                             disabled={loading}
@@ -240,18 +216,6 @@ export default function IncomeForm({
                             Cancel
                         </Button>
                     )}
-
-                    <Button
-                        type="submit"
-                        className="h-11 flex-1"
-                        disabled={loading}
-                    >
-                        {loading
-                            ? "Saving Income..."
-                            : isEditing
-                                ? "Update Income"
-                                : "Add Income"}
-                    </Button>
                 </div>
             </form>
         </div>

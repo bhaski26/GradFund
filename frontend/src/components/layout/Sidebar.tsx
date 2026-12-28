@@ -1,105 +1,120 @@
 import { NavLink } from "react-router-dom";
-
 import {
-    LayoutDashboard,
-    Wallet,
-    Receipt,
-    PiggyBank,
+    BarChart3,
     Bot,
+    FileSpreadsheet,
+    LayoutDashboard,
+    PiggyBank,
+    Receipt,
+    TrendingUp,
+    Wallet,
 } from "lucide-react";
 
-const links = [
-
-    {
-        title: "Dashboard",
-        icon: LayoutDashboard,
-        href: "/dashboard",
-    },
-
-    {
-        title: "Income",
-        icon: Wallet,
-        href: "/income",
-    },
-
-    {
-        title: "Expenses",
-        icon: Receipt,
-        href: "/expenses",
-    },
-
-    {
-        title: "Budget",
-        icon: PiggyBank,
-        href: "/budget",
-    },
-
-    {
-        title: "AI Coach",
-        icon: Bot,
-        href: "/ai",
-    },
-
+const primaryLinks = [
+    { title: "Dashboard", icon: LayoutDashboard, href: "/dashboard" },
+    { title: "Income", icon: Wallet, href: "/income" },
+    { title: "Expenses", icon: Receipt, href: "/expenses" },
+    { title: "Budget", icon: PiggyBank, href: "/budget" },
 ];
 
-export default function Sidebar() {
+const insightsLinks = [
+    { title: "Analytics", icon: BarChart3, href: "/analytics" },
+    { title: "Reports", icon: FileSpreadsheet, href: "/reports" },
+    { title: "AI Coach", icon: Bot, href: "/ai" },
+];
 
+interface SidebarProps {
+    onNavigate?: () => void;
+}
+
+export default function Sidebar({ onNavigate }: SidebarProps) {
     return (
-
-        <aside className="fixed left-0 top-0 h-screen w-64 border-r bg-white">
-
-            <div className="border-b p-8">
-
-                <h1 className="text-3xl font-bold">
-
-                    GradFund
-
-                </h1>
-
+        <aside className="flex h-full w-64 flex-col border-r border-slate-200/80 bg-white">
+            {/* Brand */}
+            <div className="flex h-16 items-center gap-3 border-b border-slate-200/80 px-5">
+                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-900 text-white shadow-xs">
+                    <TrendingUp className="h-4 w-4" />
+                </div>
+                <div className="min-w-0">
+                    <p className="text-base font-semibold tracking-tight text-slate-900">
+                        GradFund
+                    </p>
+                    <p className="text-[11px] font-medium text-slate-500">
+                        Personal Finance
+                    </p>
+                </div>
             </div>
 
-            <nav className="mt-6 space-y-2 px-4">
+            {/* Navigation */}
+            <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-5">
+                <div>
+                    <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                        Overview
+                    </p>
+                    <div className="space-y-1">
+                        {primaryLinks.map((link) => {
+                            const Icon = link.icon;
+                            return (
+                                <NavLink
+                                    key={link.href}
+                                    to={link.href}
+                                    onClick={onNavigate}
+                                    className={({ isActive }) =>
+                                        `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+                                            isActive
+                                                ? "bg-slate-900 text-white shadow-xs"
+                                                : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                                        }`
+                                    }
+                                >
+                                    <Icon className="h-4 w-4 shrink-0" />
+                                    <span>{link.title}</span>
+                                </NavLink>
+                            );
+                        })}
+                    </div>
+                </div>
 
-                {
-
-                    links.map((link) => {
-
-                        const Icon = link.icon;
-
-                        return (
-
-                            <NavLink
-
-                                key={link.href}
-
-                                to={link.href}
-
-                                className={({ isActive }) =>
-                                `flex items-center gap-3 rounded-xl px-4 py-3 transition-all duration-200 ${
-                                    isActive
-                                            ? "bg-slate-900 text-white shadow-lg"
-                                            : "text-slate-600 hover:bg-slate-100 hover:text-black"
-                                    }`
-                                }
-
-                            >
-
-                                <Icon size={20} />
-
-                                {link.title}
-
-                            </NavLink>
-
-                        );
-
-                    })
-
-                }
-
+                <div>
+                    <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                        Intelligence
+                    </p>
+                    <div className="space-y-1">
+                        {insightsLinks.map((link) => {
+                            const Icon = link.icon;
+                            return (
+                                <NavLink
+                                    key={link.href}
+                                    to={link.href}
+                                    onClick={onNavigate}
+                                    className={({ isActive }) =>
+                                        `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+                                            isActive
+                                                ? "bg-slate-900 text-white shadow-xs"
+                                                : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                                        }`
+                                    }
+                                >
+                                    <Icon className="h-4 w-4 shrink-0" />
+                                    <span>{link.title}</span>
+                                </NavLink>
+                            );
+                        })}
+                    </div>
+                </div>
             </nav>
 
+            {/* Footer hint */}
+            <div className="border-t border-slate-200/80 p-4">
+                <div className="rounded-lg bg-slate-50 px-3 py-2.5">
+                    <p className="text-xs font-medium text-slate-700">
+                        Currency: INR (₹)
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-slate-500">
+                        Data synced in real time
+                    </p>
+                </div>
+            </div>
         </aside>
-
     );
-
 }

@@ -1,135 +1,144 @@
 from app.schemas.insights import Insight
 
-# ----------------------------
-# Savings Insight
-# ----------------------------
 
 def generate_savings_insight(
     savings_rate: float,
 ):
-    if savings_rate >= 80:
+    if savings_rate >= 50:
         return Insight(
             type="success",
-            title="Excellent Savings",
+            title="Strong Savings Momentum",
             description=(
-                f"You saved "
-                f"{round(savings_rate, 2)}% "
-                f"of your income this month."
-            )
+                f"You saved {round(savings_rate, 2)}% "
+                "of your income this month."
+            ),
+        )
+
+    if savings_rate >= 20:
+        return Insight(
+            type="info",
+            title="Steady Savings",
+            description=(
+                f"You saved {round(savings_rate, 2)}% "
+                "of your income this month. Keep building your cushion."
+            ),
         )
 
     return None
 
-# ----------------------------
-# Budget
-# ----------------------------
 
 def generate_budget_usage_insight(
     usage_percentage: float,
 ):
+    if usage_percentage > 100:
+        return Insight(
+            type="warning",
+            title="Budget Exceeded",
+            description=(
+                f"You have used {round(usage_percentage, 2)}% "
+                "of your monthly budget."
+            ),
+        )
+
+    if usage_percentage >= 80:
+        return Insight(
+            type="warning",
+            title="Approaching Budget Limit",
+            description=(
+                f"You have used {round(usage_percentage, 2)}% "
+                "of your monthly budget."
+            ),
+        )
+
     return Insight(
         type="info",
         title="Budget Usage",
         description=(
-            f"You have used "
-            f"{round(usage_percentage, 2)}% "
-            f"of your monthly budget."
-        )
+            f"You have used {round(usage_percentage, 2)}% "
+            "of your monthly budget."
+        ),
     )
 
-# ----------------------------
-# Highest Spending Category
-# ----------------------------
 
 def generate_spending_insight(
     highest_category,
-    category_percentage: float
+    category_percentage: float,
 ):
+    if highest_category is None:
+        return None
+
     return Insight(
         type="spending",
         title="Highest Spending Category",
         description=(
             f"{highest_category.category.title()} "
-            f"accounts for "
-            f"{round(category_percentage, 2)}% "
-            f"of your total expenses."
-        )
+            f"accounts for {round(category_percentage, 2)}% "
+            "of your monthly expenses."
+        ),
     )
 
-
-# ----------------------------
-# Recommendation
-# ----------------------------
 
 def generate_recommendation_insight(
-    highest_category
+    highest_category,
 ):
-    potential_saving = (
-        highest_category.total * 0.10
-    )
+    if highest_category is None:
+        return None
+
+    potential_saving = float(highest_category.total) * 0.10
 
     return Insight(
         type="recommendation",
         title="Savings Opportunity",
         description=(
-            f"Reducing "
-            f"{highest_category.category.title()} "
-            f"expenses by 10% could save "
-            f"approximately ₹{round(potential_saving, 2)} "
-            f"this month."
-        )
+            f"Reducing {highest_category.category.title()} "
+            f"expenses by 10% could save approximately "
+            f"₹{round(potential_saving, 2):,.2f} this month."
+        ),
     )
 
-# ----------------------------
-# Achievement
-# ----------------------------
 
 def generate_achievement_insight(
     savings_rate: float,
-    usage_percentage: float
+    usage_percentage: float,
 ):
-    if (
-        savings_rate >= 80
-        and usage_percentage <= 50
-    ):
+    if savings_rate >= 50 and 0 < usage_percentage <= 75:
         return Insight(
             type="achievement",
             title="Financial Discipline",
             description=(
-                "Congratulations! You maintained "
-                "excellent savings and stayed well "
+                "You maintained strong savings and stayed well "
                 "within your monthly budget this month."
-            )
+            ),
         )
 
     return None
+
 
 def generate_spending_summary(
     highest_category,
     category_percentage: float,
 ) -> str:
+    if highest_category is None:
+        return "You have not recorded any expenses this month yet."
 
     return (
         f"Your highest spending category is "
         f"{highest_category.category.title()}, "
-        f"accounting for "
-        f"{round(category_percentage, 2)}% "
-        f"of your total expenses."
+        f"accounting for {round(category_percentage, 2)}% "
+        "of your total expenses."
     )
+
 
 def generate_savings_recommendation(
     highest_category,
 ) -> str:
+    if highest_category is None:
+        return "Start tracking your expenses to unlock personalized savings tips."
 
-    potential_saving = (
-        highest_category.total * 0.10
-    )
+    potential_saving = float(highest_category.total) * 0.10
 
     return (
-        f"Reducing "
-        f"{highest_category.category.title()} "
-        f"expenses by 10% could save "
-        f"approximately "
-        f"₹{round(potential_saving, 2)} "
-        f"this month."
+        f"Reducing {highest_category.category.title()} "
+        "expenses by 10% could save approximately "
+        f"₹{round(potential_saving, 2)} this month."
     )

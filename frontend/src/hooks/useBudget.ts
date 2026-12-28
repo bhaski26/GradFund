@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
 
 import {
     getBudgets,
@@ -6,123 +7,105 @@ import {
     updateBudget,
     deleteBudget,
 } from "@/services/budget";
-
+import {
+    getBudgetPerformance,
+    type BudgetPerformanceItem,
+} from "@/services/analytics";
 import type {
     Budget,
     CreateBudgetRequest,
     UpdateBudgetRequest,
 } from "@/types/budget";
+import { getErrorMessage } from "@/utils/getErrorMessage";
 
 export function useBudget() {
     const [budgets, setBudgets] = useState<Budget[]>([]);
-    const [loading, setLoading] = useState(false);
+    const [performance, setPerformance] = useState<BudgetPerformanceItem[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [mutating, setMutating] = useState(false);
     const [error, setError] = useState("");
 
-    async function fetchBudgets() {
+    const fetchBudgets = useCallback(async () => {
         setLoading(true);
         setError("");
 
         try {
-            const data = await getBudgets();
-            setBudgets(data);
-        } catch (err: any) {
-            setError(
-                err.response?.data?.detail ??
-                "Failed to load budgets."
-            );
-        } finally {
-            setLoading(false);
-        }
-    }
-
-    async function addBudget(
-        data: CreateBudgetRequest
-    ) {
-        setLoading(true);
-        setError("");
-
-        try {
-            const newBudget = await createBudget(data);
-
-            setBudgets((currentBudgets) => [
-                newBudget,
-                ...currentBudgets,
+            const [budgetData, perfData] = await Promise.all([
+                getBudgets(),
+                getBudgetPerformance(),
             ]);
-        } catch (err: any) {
-            setError(
-                err.response?.data?.detail ??
-                "Failed to create budget."
-            );
-
-            throw err;
+            setBudgets(budgetData);
+            setPerformance(perfData);
+        } catch (err: unknown) {
+            setError(getErrorMessage(err, "Failed to load budgets."));
         } finally {
             setLoading(false);
         }
-    }
+    }, []);
 
-    async function editBudget(
-        id: number,
-        data: UpdateBudgetRequest
-    ) {
-        setLoading(true);
+    async function addBudget(data: CreateBudgetRequest) {
+        setMutating(true);
         setError("");
 
         try {
-            const updatedBudget = await updateBudget(
-                id,
-                data
-            );
-
-            setBudgets((currentBudgets) =>
-                currentBudgets.map((budget) =>
-                    budget.id === id
-                        ? updatedBudget
-                        : budget
-                )
-            );
-        } catch (err: any) {
-            setError(
-                err.response?.data?.detail ??
-                "Failed to update budget."
-            );
-
+            await createBudget(data);
+            await fetchBudgets();
+            toast.success(`Budget set for ${data.month} ${data.year}`);
+        } catch (err: unknown) {
+            const msg = getErrorMessage(err, "Failed to create budget.");
+            setError(msg);
+            toast.error(msg);
             throw err;
         } finally {
-            setLoading(false);
+            setMutating(false);
+        }
+    }
+
+    async function editBudget(id: number, data: UpdateBudgetRequest) {
+        setMutating(true);
+        setError("");
+
+        try {
+            await updateBudget(id, data);
+            await fetchBudgets();
+            toast.success(`Budget updated for ${data.month} ${data.year}`);
+        } catch (err: unknown) {
+            const msg = getErrorMessage(err, "Failed to update budget.");
+            setError(msg);
+            toast.error(msg);
+            throw err;
+        } finally {
+            setMutating(false);
         }
     }
 
     async function removeBudget(id: number) {
-        setLoading(true);
+        setMutating(true);
         setError("");
 
         try {
             await deleteBudget(id);
-
-            setBudgets((currentBudgets) =>
-                currentBudgets.filter(
-                    (budget) => budget.id !== id
-                )
-            );
-        } catch (err: any) {
-            setError(
-                err.response?.data?.detail ??
-                "Failed to delete budget."
-            );
-
+            await fetchBudgets();
+            toast.success("Budget deleted");
+        } catch (err: unknown) {
+            const msg = getErrorMessage(err, "Failed to delete budget.");
+            setError(msg);
+            toast.error(msg);
             throw err;
         } finally {
-            setLoading(false);
+            setMutating(false);
         }
     }
 
     useEffect(() => {
-        fetchBudgets();
-    }, []);
+        void fetchBudgets();
+    }, [fetchBudgets]);
 
     return {
         budgets,
+        performance,
         loading,
+        mutating,
         error,
         fetchBudgets,
         addBudget,

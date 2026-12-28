@@ -3,11 +3,8 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 
-import {
-    expenseSchema,
-    type ExpenseFormData,
-} from "@/schemas/expenseSchema";
-
+import { EXPENSE_CATEGORIES } from "@/constants/categories";
+import { expenseSchema, type ExpenseFormData } from "@/schemas/expenseSchema";
 import type {
     Expense,
     CreateExpenseRequest,
@@ -22,16 +19,26 @@ interface ExpenseFormProps {
     editingExpense?: Expense | null;
     onCancelEdit?: () => void;
     onAdd: (data: CreateExpenseRequest) => Promise<void>;
-    onEdit: (
-        id: number,
-        data: UpdateExpenseRequest
-    ) => Promise<void>;
+    onEdit: (id: number, data: UpdateExpenseRequest) => Promise<void>;
     loading: boolean;
     error: string;
 }
 
+type ExpenseFormInput = z.input<typeof expenseSchema>;
+
+function getDefaultValues(): ExpenseFormInput {
+    const today = new Date();
+    const localIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+    return {
+        title: "",
+        amount: "",
+        category: "FOOD",
+        expense_date: localIso,
+    };
+}
+
 export default function ExpenseForm({
-    editingExpense,
+    editingExpense = null,
     onCancelEdit,
     onAdd,
     onEdit,
@@ -43,16 +50,9 @@ export default function ExpenseForm({
         handleSubmit,
         reset,
         formState: { errors },
-    } = useForm<z.input<typeof expenseSchema>, any, ExpenseFormData>({
+    } = useForm<ExpenseFormInput, unknown, ExpenseFormData>({
         resolver: zodResolver(expenseSchema),
-        defaultValues: {
-            title: "",
-            amount: 0,
-            category: "",
-            expense_date: new Date()
-                .toISOString()
-                .split("T")[0],
-        },
+        defaultValues: getDefaultValues(),
     });
 
     useEffect(() => {
@@ -64,168 +64,159 @@ export default function ExpenseForm({
                 expense_date: editingExpense.expense_date,
             });
         } else {
-            reset({
-                title: "",
-                amount: 0,
-                category: "",
-                expense_date: new Date()
-                    .toISOString()
-                    .split("T")[0],
-            });
+            reset(getDefaultValues());
         }
     }, [editingExpense, reset]);
 
     async function onSubmit(data: ExpenseFormData) {
-        if (editingExpense) {
-            await onEdit(editingExpense.id, data);
-            onCancelEdit?.();
-        } else {
-            await onAdd(data);
+        try {
+            if (editingExpense) {
+                await onEdit(editingExpense.id, data);
+                onCancelEdit?.();
+                return;
+            }
 
-            reset({
-                title: "",
-                amount: 0,
-                category: "",
-                expense_date: new Date()
-                    .toISOString()
-                    .split("T")[0],
-            });
+            await onAdd(data);
+            reset(getDefaultValues());
+        } catch {
+            // Keep form fields intact when server rejects request
         }
     }
 
+    const isEditing = editingExpense !== null;
+
     return (
-        <form
-            onSubmit={handleSubmit(onSubmit)}
-            className="space-y-6"
-        >
-            <div className="space-y-2">
-                <Label htmlFor="title">
-                    Expense Title
-                </Label>
-
-                <Input
-                    id="title"
-                    placeholder="e.g. Lunch"
-                    {...register("title")}
-                />
-
-                {errors.title && (
-                    <p className="text-sm text-red-500">
-                        {errors.title.message}
-                    </p>
-                )}
-            </div>
-
-            <div className="space-y-2">
-                <Label htmlFor="amount">
-                    Amount
-                </Label>
-
-                <Input
-                    id="amount"
-                    type="number"
-                    step="0.01"
-                    placeholder="0.00"
-                    {...register("amount")}
-                />
-
-                {errors.amount && (
-                    <p className="text-sm text-red-500">
-                        {errors.amount.message}
-                    </p>
-                )}
-            </div>
-
-            <div className="space-y-2">
-                <Label htmlFor="category">
-                    Category
-                </Label>
-
-                <select
-                    id="category"
-                    {...register("category")}
-                    className="flex h-10 w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm"
-                >
-                    <option value="">
-                        Select category
-                    </option>
-
-                    <option value="FOOD">Food</option>
-                    <option value="TRANSPORT">
-                        Transport
-                    </option>
-                    <option value="SHOPPING">
-                        Shopping
-                    </option>
-                    <option value="BILLS">Bills</option>
-                    <option value="ENTERTAINMENT">
-                        Entertainment
-                    </option>
-                    <option value="HEALTHCARE">
-                        Healthcare
-                    </option>
-                    <option value="EDUCATION">
-                        Education
-                    </option>
-                    <option value="OTHER">Other</option>
-                </select>
-
-                {errors.category && (
-                    <p className="text-sm text-red-500">
-                        {errors.category.message}
-                    </p>
-                )}
-            </div>
-
-            <div className="space-y-2">
-                <Label htmlFor="expense_date">
-                    Expense Date
-                </Label>
-
-                <Input
-                    id="expense_date"
-                    type="date"
-                    {...register("expense_date")}
-                />
-
-                {errors.expense_date && (
-                    <p className="text-sm text-red-500">
-                        {errors.expense_date.message}
-                    </p>
-                )}
+        <div className="rounded-xl border border-slate-200/80 bg-white p-6 shadow-xs">
+            <div className="mb-5">
+                <h2 className="text-base font-semibold text-slate-900">
+                    {isEditing ? "Edit Expense" : "Record Expense"}
+                </h2>
+                <p className="mt-0.5 text-sm text-slate-500">
+                    {isEditing
+                        ? "Update the selected transaction details."
+                        : "Add an expense to keep your monthly budget and analytics up to date."}
+                </p>
             </div>
 
             {error && (
-                <p className="text-sm text-red-500">
+                <div
+                    role="alert"
+                    className="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700"
+                >
                     {error}
-                </p>
+                </div>
             )}
 
-            <div className="flex gap-3">
-                <Button
-                    type="submit"
-                    disabled={loading}
-                >
-                    {loading
-                        ? editingExpense
-                            ? "Updating Expense..."
-                            : "Saving Expense..."
-                        : editingExpense
-                            ? "Update Expense"
-                            : "Add Expense"}
-                </Button>
+            <form
+                onSubmit={handleSubmit(onSubmit)}
+                className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+            >
+                <div>
+                    <Label htmlFor="expense-title" className="text-slate-700">
+                        Description
+                    </Label>
+                    <Input
+                        id="expense-title"
+                        placeholder="e.g. Groceries, Metro Card"
+                        className="mt-1.5 h-10"
+                        {...register("title")}
+                    />
+                    {errors.title && (
+                        <p className="mt-1 text-xs text-rose-600">
+                            {errors.title.message}
+                        </p>
+                    )}
+                </div>
 
-                {editingExpense && (
+                <div>
+                    <Label htmlFor="expense-amount" className="text-slate-700">
+                        Amount (₹)
+                    </Label>
+                    <Input
+                        id="expense-amount"
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        placeholder="e.g. 450"
+                        className="mt-1.5 h-10"
+                        {...register("amount")}
+                    />
+                    {errors.amount && (
+                        <p className="mt-1 text-xs text-rose-600">
+                            {errors.amount.message}
+                        </p>
+                    )}
+                </div>
+
+                <div>
+                    <Label htmlFor="expense-category" className="text-slate-700">
+                        Category
+                    </Label>
+                    <select
+                        id="expense-category"
+                        {...register("category")}
+                        className="mt-1.5 h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-100"
+                    >
+                        <option value="">Select category</option>
+                        {EXPENSE_CATEGORIES.map((cat) => (
+                            <option key={cat.value} value={cat.value}>
+                                {cat.label}
+                            </option>
+                        ))}
+                    </select>
+                    {errors.category && (
+                        <p className="mt-1 text-xs text-rose-600">
+                            {errors.category.message}
+                        </p>
+                    )}
+                </div>
+
+                <div>
+                    <Label htmlFor="expense-date" className="text-slate-700">
+                        Date
+                    </Label>
+                    <Input
+                        id="expense-date"
+                        type="date"
+                        className="mt-1.5 h-10"
+                        {...register("expense_date")}
+                    />
+                    {errors.expense_date && (
+                        <p className="mt-1 text-xs text-rose-600">
+                            {errors.expense_date.message}
+                        </p>
+                    )}
+                </div>
+
+                <div className="flex items-center gap-2.5 sm:col-span-2 lg:col-span-4">
                     <Button
-                        type="button"
-                        variant="outline"
-                        onClick={onCancelEdit}
+                        type="submit"
+                        className="h-10 bg-slate-900 px-5 text-white hover:bg-slate-800"
                         disabled={loading}
                     >
-                        Cancel
+                        {loading
+                            ? "Saving..."
+                            : isEditing
+                              ? "Update Expense"
+                              : "Add Expense"}
                     </Button>
-                )}
-            </div>
-        </form>
+
+                    {isEditing && (
+                        <Button
+                            type="button"
+                            variant="outline"
+                            className="h-10"
+                            onClick={() => {
+                                reset(getDefaultValues());
+                                onCancelEdit?.();
+                            }}
+                            disabled={loading}
+                        >
+                            Cancel
+                        </Button>
+                    )}
+                </div>
+            </form>
+        </div>
     );
 }

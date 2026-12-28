@@ -1,26 +1,15 @@
-import {
-    FormEvent,
-    useState,
-} from "react";
-
-import {
-    Send,
-} from "lucide-react";
+import { type FormEvent, useState } from "react";
+import { Send } from "lucide-react";
 
 interface AIInputProps {
     onSend: (question: string) => Promise<void>;
     loading: boolean;
 }
 
-export default function AIInput({
-    onSend,
-    loading,
-}: AIInputProps) {
+export default function AIInput({ onSend, loading }: AIInputProps) {
     const [question, setQuestion] = useState("");
 
-    async function handleSubmit(
-        event: FormEvent<HTMLFormElement>
-    ) {
+    async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
 
         if (!question.trim() || loading) {
@@ -28,54 +17,44 @@ export default function AIInput({
         }
 
         const currentQuestion = question;
-
         setQuestion("");
-
         await onSend(currentQuestion);
     }
 
     return (
-        <div className="border-t bg-white px-6 py-4">
+        <div className="border-t border-slate-200/80 bg-white px-4 py-3.5 sm:px-6">
             <form
                 onSubmit={handleSubmit}
-                className="mx-auto flex max-w-4xl items-end gap-3"
+                className="mx-auto flex max-w-3xl items-end gap-2.5"
             >
                 <textarea
                     value={question}
-                    onChange={(event) =>
-                        setQuestion(event.target.value)
-                    }
+                    onChange={(event) => setQuestion(event.target.value)}
                     onKeyDown={(event) => {
-                        if (
-                            event.key === "Enter" &&
-                            !event.shiftKey
-                        ) {
+                        if (event.key === "Enter" && !event.shiftKey) {
                             event.preventDefault();
-
-                            if (!loading) {
+                            if (!loading && question.trim()) {
                                 event.currentTarget.form?.requestSubmit();
                             }
                         }
                     }}
-                    placeholder="Ask about your finances..."
+                    placeholder="Ask about your budget, spending, or savings..."
                     rows={1}
                     disabled={loading}
-                    className="min-h-[44px] flex-1 resize-none rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-slate-400 focus:ring-2 focus:ring-slate-100 disabled:bg-slate-50"
+                    className="max-h-32 min-h-[42px] flex-1 resize-none rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-slate-400 focus:bg-white focus:ring-2 focus:ring-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
                 />
 
                 <button
                     type="submit"
-                    disabled={
-                        loading ||
-                        !question.trim()
-                    }
-                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+                    aria-label="Send message"
+                    disabled={loading || !question.trim()}
+                    className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
                 >
-                    <Send size={18} />
+                    <Send className="h-4 w-4" />
                 </button>
             </form>
 
-            <p className="mx-auto mt-2 max-w-4xl text-xs text-slate-400">
+            <p className="mx-auto mt-1.5 max-w-3xl text-[11px] text-slate-400">
                 Press Enter to send · Shift + Enter for a new line
             </p>
         </div>

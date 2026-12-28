@@ -2,7 +2,7 @@ def calculate_total_savings(
     total_income: float,
     total_expenses: float,
 ) -> float:
-    return total_income - total_expenses
+    return round(float(total_income) - float(total_expenses), 2)
 
 
 def calculate_savings_rate(
@@ -10,12 +10,12 @@ def calculate_savings_rate(
     total_expenses: float,
 ) -> float:
     if total_income <= 0:
-        return 0
+        return 0.0
 
-    total_savings = total_income - total_expenses
+    total_savings = float(total_income) - float(total_expenses)
 
     return round(
-        (total_savings / total_income) * 100,
+        (total_savings / float(total_income)) * 100,
         2,
     )
 
@@ -25,10 +25,10 @@ def calculate_budget_usage(
     total_expenses: float,
 ) -> float:
     if monthly_limit <= 0:
-        return 0
+        return 0.0
 
     return round(
-        (total_expenses / monthly_limit) * 100,
+        (float(total_expenses) / float(monthly_limit)) * 100,
         2,
     )
 
@@ -123,29 +123,45 @@ def calculate_margin_score(
 def calculate_health_score(
     budget_usage: float,
     savings_rate: float,
+    *,
+    has_budget: bool = True,
+    has_income: bool = True,
 ) -> int:
     """
-    Calculate the overall GradFund Financial Health Score.
+    Calculate the overall GradFund Financial Health Score V2.
 
     Components:
-
         Savings Health     40%
         Budget Discipline  35%
         Financial Margin   25%
 
-    Returns a score between 0 and 100.
+    Edge-case safeguards:
+        - If no monthly budget is configured (has_budget=False), budget
+          discipline contributes 0 instead of an unearned 100.
+        - If neither income nor budget is configured, the score is 0.
+
+    Returns an integer score between 0 and 100.
     """
 
-    savings_score = calculate_savings_score(
-        savings_rate
+    if not has_budget and not has_income:
+        return 0
+
+    savings_score = (
+        calculate_savings_score(savings_rate)
+        if has_income
+        else 0.0
     )
 
-    budget_score = calculate_budget_score(
-        budget_usage
+    budget_score = (
+        calculate_budget_score(budget_usage)
+        if has_budget
+        else 0.0
     )
 
-    margin_score = calculate_margin_score(
-        savings_rate
+    margin_score = (
+        calculate_margin_score(savings_rate)
+        if has_income
+        else 0.0
     )
 
     health_score = (

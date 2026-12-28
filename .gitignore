@@ -15,11 +15,18 @@ backend/venv/
 # Environment Variables
 .env
 .env.*
+!.env.example
+!backend/.env.example
+!frontend/.env.example
 
 # Python Cache
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+
+# Local SQLite test databases
+*.db
+*.sqlite3
 
 # -------------------------
 # Node.js
@@ -60,9 +67,6 @@ desktop.ini
 # Coverage
 coverage/
 htmlcov/
-
-# Testing
-.pytest_cache/
 
 # ESLint cache
 .eslintcache

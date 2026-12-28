@@ -1,85 +1,41 @@
+import { useNavigate } from "react-router-dom";
+import { ArrowRight, Bot } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+
 interface AIInsightCardProps {
-
     message: string;
-
 }
 
-export default function AIInsightCard({
-
-    message,
-
-}: AIInsightCardProps) {
+export default function AIInsightCard({ message }: AIInsightCardProps) {
+    const navigate = useNavigate();
 
     return (
-
-            <div
-                className="
-                rounded-3xl
-                bg-gradient-to-br
-                from-slate-900
-                via-slate-800
-                to-slate-700
-                p-8
-                text-white
-                shadow-lg
-                transition-all
-                duration-300
-                hover:-translate-y-1
-                hover:shadow-2xl
-            "
-            >
-
-            <div className="flex items-center gap-3">
-
-                <div className="text-3xl">
-
-                    🤖
-
+        <div className="flex flex-col justify-between gap-5 rounded-xl border border-slate-800 bg-slate-900 p-6 text-white shadow-xs sm:flex-row sm:items-center">
+            <div className="flex items-start gap-4">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/10 text-emerald-400">
+                    <Bot className="h-5 w-5" />
                 </div>
 
-                <div>
-
-                    <h2 className="text-2xl font-bold">
-
-                        GradFund AI
-
-                    </h2>
-
-                    <p className="text-indigo-100">
-
-                        Personalized Financial Insight
-
+                <div className="space-y-1">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                        GradFund AI Summary
                     </p>
-
+                    <p className="text-sm leading-relaxed text-slate-100 sm:text-base">
+                        {message}
+                    </p>
                 </div>
-
             </div>
 
-            <p className="mt-8 text-lg leading-8">
-
-                {message}
-
-            </p>
-
-            <button
-                className="
-                    mt-8
-                    rounded-xl
-                    bg-white/20
-                    px-5
-                    py-3
-                    font-medium
-                    backdrop-blur
-                    transition
-                    hover:bg-white/30
-                "
+            <Button
+                type="button"
+                variant="secondary"
+                onClick={() => navigate("/ai")}
+                className="shrink-0 gap-2 bg-white text-slate-900 hover:bg-slate-100"
             >
-                View Full Analysis →
-            </button>
-
+                Ask AI Coach
+                <ArrowRight className="h-4 w-4" />
+            </Button>
         </div>
-
-
     );
-
 }

@@ -3,11 +3,8 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 
-import {
-    budgetSchema,
-    type BudgetFormData,
-} from "@/schemas/budgetSchema";
-
+import { MONTHS } from "@/constants/categories";
+import { budgetSchema, type BudgetFormData } from "@/schemas/budgetSchema";
 import type {
     Budget,
     CreateBudgetRequest,
@@ -22,16 +19,24 @@ interface BudgetFormProps {
     editingBudget?: Budget | null;
     onCancelEdit?: () => void;
     onAdd: (data: CreateBudgetRequest) => Promise<void>;
-    onEdit: (
-        id: number,
-        data: UpdateBudgetRequest
-    ) => Promise<void>;
+    onEdit: (id: number, data: UpdateBudgetRequest) => Promise<void>;
     loading: boolean;
     error: string;
 }
 
+type BudgetFormInput = z.input<typeof budgetSchema>;
+
+function getDefaultValues(): BudgetFormInput {
+    const today = new Date();
+    return {
+        monthly_limit: "",
+        month: MONTHS[today.getMonth()],
+        year: today.getFullYear(),
+    };
+}
+
 export default function BudgetForm({
-    editingBudget,
+    editingBudget = null,
     onCancelEdit,
     onAdd,
     onEdit,
@@ -43,155 +48,163 @@ export default function BudgetForm({
         handleSubmit,
         reset,
         formState: { errors },
-    } = useForm<z.input<typeof budgetSchema>, any, BudgetFormData>({
+    } = useForm<BudgetFormInput, unknown, BudgetFormData>({
         resolver: zodResolver(budgetSchema),
-        defaultValues: {
-            monthly_limit: 0,
-            month: "",
-            year: new Date().getFullYear(),
-        },
+        defaultValues: getDefaultValues(),
     });
 
     useEffect(() => {
         if (editingBudget) {
             reset({
-                monthly_limit: editingBudget.monthly_limit,
+                monthly_limit:
+                    editingBudget.monthly_limit > 0
+                        ? editingBudget.monthly_limit
+                        : "",
                 month: editingBudget.month,
                 year: editingBudget.year,
             });
         } else {
-            reset({
-                monthly_limit: 0,
-                month: "",
-                year: new Date().getFullYear(),
-            });
+            reset(getDefaultValues());
         }
     }, [editingBudget, reset]);
 
     async function onSubmit(data: BudgetFormData) {
-        if (editingBudget) {
-            await onEdit(editingBudget.id, data);
-            return;
+        try {
+            if (editingBudget) {
+                await onEdit(editingBudget.id, data);
+                return;
+            }
+
+            await onAdd(data);
+            reset(getDefaultValues());
+        } catch {
+            // Keep input fields intact when server returns an error
         }
-
-        await onAdd(data);
-
-        reset({
-            monthly_limit: 0,
-            month: "",
-            year: new Date().getFullYear(),
-        });
     }
 
+    const isEditing = editingBudget !== null;
+    const isConfiguringZero = isEditing && editingBudget.monthly_limit <= 0;
+
     return (
-        <form
-            onSubmit={handleSubmit(onSubmit)}
-            className="space-y-6"
-        >
-            <div className="space-y-2">
-                <Label htmlFor="monthly_limit">
-                    Monthly Limit
-                </Label>
-
-                <Input
-                    id="monthly_limit"
-                    type="number"
-                    step="0.01"
-                    placeholder="e.g. 25000"
-                    {...register("monthly_limit")}
-                />
-
-                {errors.monthly_limit && (
-                    <p className="text-sm text-red-500">
-                        {errors.monthly_limit.message}
-                    </p>
-                )}
-            </div>
-
-            <div className="space-y-2">
-                <Label htmlFor="month">
-                    Month
-                </Label>
-
-                <select
-                    id="month"
-                    {...register("month")}
-                    className="flex h-10 w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm"
-                >
-                    <option value="">
-                        Select month
-                    </option>
-
-                    <option value="January">January</option>
-                    <option value="February">February</option>
-                    <option value="March">March</option>
-                    <option value="April">April</option>
-                    <option value="May">May</option>
-                    <option value="June">June</option>
-                    <option value="July">July</option>
-                    <option value="August">August</option>
-                    <option value="September">September</option>
-                    <option value="October">October</option>
-                    <option value="November">November</option>
-                    <option value="December">December</option>
-                </select>
-
-                {errors.month && (
-                    <p className="text-sm text-red-500">
-                        {errors.month.message}
-                    </p>
-                )}
-            </div>
-
-            <div className="space-y-2">
-                <Label htmlFor="year">
-                    Year
-                </Label>
-
-                <Input
-                    id="year"
-                    type="number"
-                    {...register("year")}
-                />
-
-                {errors.year && (
-                    <p className="text-sm text-red-500">
-                        {errors.year.message}
-                    </p>
-                )}
+        <div className="rounded-xl border border-slate-200/80 bg-white p-6 shadow-xs">
+            <div className="mb-5">
+                <h2 className="text-base font-semibold text-slate-900">
+                    {isConfiguringZero
+                        ? `Configure Budget for ${editingBudget.month} ${editingBudget.year}`
+                        : isEditing
+                          ? `Edit Budget (${editingBudget.month} ${editingBudget.year})`
+                          : "Create Monthly Budget"}
+                </h2>
+                <p className="mt-0.5 text-sm text-slate-500">
+                    {isConfiguringZero
+                        ? "Enter the maximum spending limit you want to stay within this month."
+                        : isEditing
+                          ? "Adjust your spending limit without affecting historical months."
+                          : "Define a monthly spending limit for any upcoming or historical month."}
+                </p>
             </div>
 
             {error && (
-                <p className="text-sm text-red-500">
+                <div
+                    role="alert"
+                    className="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700"
+                >
                     {error}
-                </p>
+                </div>
             )}
 
-            <div className="flex gap-3">
-                <Button
-                    type="submit"
-                    disabled={loading}
-                >
-                    {loading
-                        ? editingBudget
-                            ? "Updating Budget..."
-                            : "Saving Budget..."
-                        : editingBudget
-                            ? "Update Budget"
-                            : "Set Budget"}
-                </Button>
+            <form
+                onSubmit={handleSubmit(onSubmit)}
+                className="grid gap-4 sm:grid-cols-3"
+            >
+                <div>
+                    <Label htmlFor="budget-limit" className="text-slate-700">
+                        Monthly Limit (₹)
+                    </Label>
+                    <Input
+                        id="budget-limit"
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        placeholder="e.g. 25000"
+                        className="mt-1.5 h-10"
+                        {...register("monthly_limit")}
+                    />
+                    {errors.monthly_limit && (
+                        <p className="mt-1 text-xs text-rose-600">
+                            {errors.monthly_limit.message}
+                        </p>
+                    )}
+                </div>
 
-                {editingBudget && (
+                <div>
+                    <Label htmlFor="budget-month" className="text-slate-700">
+                        Month
+                    </Label>
+                    <select
+                        id="budget-month"
+                        {...register("month")}
+                        className="mt-1.5 h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-100"
+                    >
+                        <option value="">Select month</option>
+                        {MONTHS.map((m) => (
+                            <option key={m} value={m}>
+                                {m}
+                            </option>
+                        ))}
+                    </select>
+                    {errors.month && (
+                        <p className="mt-1 text-xs text-rose-600">
+                            {errors.month.message}
+                        </p>
+                    )}
+                </div>
+
+                <div>
+                    <Label htmlFor="budget-year" className="text-slate-700">
+                        Year
+                    </Label>
+                    <Input
+                        id="budget-year"
+                        type="number"
+                        min={2000}
+                        max={2100}
+                        className="mt-1.5 h-10"
+                        {...register("year")}
+                    />
+                    {errors.year && (
+                        <p className="mt-1 text-xs text-rose-600">
+                            {errors.year.message}
+                        </p>
+                    )}
+                </div>
+
+                <div className="flex items-center gap-2.5 sm:col-span-3">
                     <Button
-                        type="button"
-                        variant="outline"
-                        onClick={onCancelEdit}
+                        type="submit"
+                        className="h-10 bg-slate-900 px-5 text-white hover:bg-slate-800"
                         disabled={loading}
                     >
-                        Cancel
+                        {loading
+                            ? "Saving..."
+                            : isEditing
+                              ? "Save Budget"
+                              : "Set Budget"}
                     </Button>
-                )}
-            </div>
-        </form>
+
+                    {isEditing && (
+                        <Button
+                            type="button"
+                            variant="outline"
+                            className="h-10"
+                            onClick={onCancelEdit}
+                            disabled={loading}
+                        >
+                            Cancel
+                        </Button>
+                    )}
+                </div>
+            </form>
+        </div>
     );
 }

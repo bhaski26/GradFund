@@ -1,56 +1,38 @@
 import type { ReactNode } from "react";
-import { Menu } from "lucide-react";
 
 import Sidebar from "./Sidebar";
 import Navbar from "./Navbar";
 
-import {
-    Sheet,
-    SheetContent,
-    SheetTrigger,
-} from "@/components/ui/sheet";
-
-import { Button } from "@/components/ui/button";
-
 interface DashboardLayoutProps {
     children: ReactNode;
+    fullHeight?: boolean;
 }
 
 export default function DashboardLayout({
     children,
+    fullHeight = false,
 }: DashboardLayoutProps) {
     return (
-        <div className="min-h-screen bg-gradient-to-br from-slate-100 via-slate-50 to-slate-100">
-
-            {/* Mobile Sidebar */}
-            <div className="md:hidden fixed top-4 left-4 z-50">
-                <Sheet>
-                    <SheetTrigger asChild>
-                        <Button variant="outline" size="icon">
-                            <Menu className="h-5 w-5" />
-                        </Button>
-                    </SheetTrigger>
-
-                    <SheetContent side="left" className="p-0 w-64">
-                        <Sidebar />
-                    </SheetContent>
-                </Sheet>
-            </div>
-
+        <div className="flex min-h-screen bg-slate-50 text-slate-900">
             {/* Desktop Sidebar */}
-            <div className="hidden md:block">
+            <div className="hidden md:fixed md:inset-y-0 md:left-0 md:z-40 md:block md:w-64">
                 <Sidebar />
             </div>
 
-            {/* Main Content */}
-            <div className="md:ml-64">
+            {/* Main Content Shell */}
+            <div className="flex min-w-0 flex-1 flex-col md:pl-64">
                 <Navbar />
 
-                <main className="p-4 md:p-8">
+                <main
+                    className={
+                        fullHeight
+                            ? "mx-auto flex w-full max-w-7xl flex-1 flex-col p-4 sm:p-6 lg:p-8"
+                            : "mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6 lg:p-8"
+                    }
+                >
                     {children}
                 </main>
             </div>
-
         </div>
     );
 }

@@ -1,22 +1,19 @@
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy.orm import Session
 from sqlalchemy import func
+from sqlalchemy.orm import Session
 
-from app.database.dependencies import get_db
+from app.constants.expense_categories import ExpenseCategory
 from app.core.security import get_current_user
-
-from app.models.user import User
+from app.database.dependencies import get_db
 from app.models.expense import Expense
-
+from app.models.user import User
 from app.schemas.expense import (
     ExpenseCreate,
     ExpenseResponse,
     ExpenseUpdate,
 )
-from app.constants.expense_categories import ExpenseCategory
-
 
 router = APIRouter(
     prefix="/expenses",
@@ -91,8 +88,8 @@ def create_expense(
 ):
     db_expense = Expense(
         title=expense.title,
-        amount=expense.amount,
-        category=expense.category,
+        amount=round(expense.amount, 2),
+        category=expense.category.value,
         expense_date=expense.expense_date,
         user_id=current_user.id,
     )
@@ -115,25 +112,28 @@ def create_expense(
 def get_expenses(
     month: int | None = Query(default=None),
     year: int | None = Query(default=None),
+    category: ExpenseCategory | None = Query(default=None),
+    search: str | None = Query(default=None),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     query = (
         db.query(Expense)
-        .filter(
-            Expense.user_id == current_user.id
-        )
+        .filter(Expense.user_id == current_user.id)
         .order_by(
             Expense.expense_date.desc(),
             Expense.id.desc(),
         )
     )
 
-    query = apply_date_filter(
-        query,
-        month,
-        year,
-    )
+    query = apply_date_filter(query, month, year)
+
+    if category is not None:
+        query = query.filter(Expense.category == category.value)
+
+    if search and search.strip():
+        pattern = f"%{search.strip()}%"
+        query = query.filter(Expense.title.ilike(pattern))
 
     return query.all()
 
@@ -149,30 +149,15 @@ def get_expense_summary(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    query = (
-        db.query(Expense)
-        .filter(
-            Expense.user_id == current_user.id
-        )
-    )
+    query = db.query(Expense).filter(Expense.user_id == current_user.id)
+    query = apply_date_filter(query, month, year)
 
-    query = apply_date_filter(
-        query,
-        month,
-        year,
-    )
-
-    total_expenses = query.with_entities(
-        func.sum(Expense.amount)
-    ).scalar()
-
-    expense_count = query.with_entities(
-        func.count(Expense.id)
-    ).scalar()
+    total_expenses = query.with_entities(func.sum(Expense.amount)).scalar()
+    expense_count = query.with_entities(func.count(Expense.id)).scalar()
 
     return {
-        "total_expenses": total_expenses or 0,
-        "expense_count": expense_count or 0,
+        "total_expenses": round(float(total_expenses or 0), 2),
+        "expense_count": int(expense_count or 0),
     }
 
 
@@ -192,16 +177,10 @@ def get_category_summary(
             Expense.category,
             func.sum(Expense.amount).label("total"),
         )
-        .filter(
-            Expense.user_id == current_user.id
-        )
+        .filter(Expense.user_id == current_user.id)
     )
 
-    query = apply_date_filter(
-        query,
-        month,
-        year,
-    )
+    query = apply_date_filter(query, month, year)
 
     results = (
         query
@@ -209,13 +188,15 @@ def get_category_summary(
         .all()
     )
 
-    return [
+    summary = [
         {
             "category": category,
-            "total": total,
+            "total": round(float(total or 0), 2),
         }
         for category, total in results
     ]
+    summary.sort(key=lambda item: item["total"], reverse=True)
+    return summary
 
 
 # ---------------------------------------------------------
@@ -248,8 +229,8 @@ def update_expense(
         )
 
     db_expense.title = expense.title
-    db_expense.amount = expense.amount
-    db_expense.category = expense.category
+    db_expense.amount = round(expense.amount, 2)
+    db_expense.category = expense.category.value
     db_expense.expense_date = expense.expense_date
 
     db.commit()
@@ -262,9 +243,7 @@ def update_expense(
 # DELETE EXPENSE
 # ---------------------------------------------------------
 
-@router.delete(
-    "/{expense_id}"
-)
+@router.delete("/{expense_id}")
 def delete_expense(
     expense_id: int,
     db: Session = Depends(get_db),
@@ -289,5 +268,5 @@ def delete_expense(
     db.commit()
 
     return {
-        "message": "Expense deleted successfully"
+        "message": "Expense deleted successfully",
     }

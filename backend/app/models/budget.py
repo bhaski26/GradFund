@@ -1,14 +1,14 @@
 from sqlalchemy import (
     Column,
-    Integer,
-    Float,
-    String,
     DateTime,
+    Float,
     ForeignKey,
+    Integer,
+    String,
     UniqueConstraint,
 )
-from sqlalchemy.sql import func
 from sqlalchemy.orm import relationship
+from sqlalchemy.sql import func
 
 from app.database.session import Base
 
@@ -48,8 +48,9 @@ class Budget(Base):
 
     user_id = Column(
         Integer,
-        ForeignKey("users.id"),
+        ForeignKey("users.id", ondelete="CASCADE"),
         nullable=False,
+        index=True,
     )
 
     created_at = Column(
@@ -59,5 +60,5 @@ class Budget(Base):
 
     user = relationship(
         "User",
-        back_populates="budget",
+        back_populates="budgets",
     )

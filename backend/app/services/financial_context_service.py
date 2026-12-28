@@ -1,19 +1,17 @@
 from datetime import date
 
-from sqlalchemy.orm import Session
 from sqlalchemy import func
+from sqlalchemy.orm import Session
 
-from app.models.income import Income
-from app.models.expense import Expense
 from app.models.budget import Budget
-
+from app.models.expense import Expense
+from app.models.income import Income
 from app.schemas.ai import FinancialContext
-
 from app.services.financial_metrics_service import (
-    calculate_total_savings,
-    calculate_savings_rate,
     calculate_budget_usage,
     calculate_health_score,
+    calculate_savings_rate,
+    calculate_total_savings,
 )
 
 
@@ -31,17 +29,18 @@ def build_financial_context(
     # Income — Current Month
     # ----------------------------
 
-    total_income = (
-        db.query(
-            func.sum(Income.amount)
+    total_income = float(
+        (
+            db.query(func.sum(Income.amount))
+            .filter(
+                Income.user_id == user_id,
+                Income.month == current_month,
+                Income.year == current_year,
+            )
+            .scalar()
         )
-        .filter(
-            Income.user_id == user_id,
-            Income.month == current_month,
-            Income.year == current_year,
-        )
-        .scalar()
-    ) or 0
+        or 0
+    )
 
     # ----------------------------
     # Expense — Current Month
@@ -66,17 +65,18 @@ def build_financial_context(
             1,
         )
 
-    total_expenses = (
-        db.query(
-            func.sum(Expense.amount)
+    total_expenses = float(
+        (
+            db.query(func.sum(Expense.amount))
+            .filter(
+                Expense.user_id == user_id,
+                Expense.expense_date >= month_start,
+                Expense.expense_date < next_month,
+            )
+            .scalar()
         )
-        .filter(
-            Expense.user_id == user_id,
-            Expense.expense_date >= month_start,
-            Expense.expense_date < next_month,
-        )
-        .scalar()
-    ) or 0
+        or 0
+    )
 
     # ----------------------------
     # Budget — Current Month
@@ -110,17 +110,15 @@ def build_financial_context(
     # Budget Metrics
     # ----------------------------
 
-    if budget:
-        monthly_limit = budget.monthly_limit
-
+    if budget and budget.monthly_limit > 0:
+        monthly_limit = float(budget.monthly_limit)
         budget_usage = calculate_budget_usage(
             monthly_limit,
             total_expenses,
         )
-
     else:
-        monthly_limit = 0
-        budget_usage = 0
+        monthly_limit = 0.0
+        budget_usage = 0.0
 
     # ----------------------------
     # Financial Health Score
@@ -129,14 +127,16 @@ def build_financial_context(
     health_score = calculate_health_score(
         budget_usage,
         savings_rate,
+        has_budget=monthly_limit > 0,
+        has_income=total_income > 0,
     )
 
     # ----------------------------
     # Budget Status
     # ----------------------------
 
-    if not budget:
-        budget_status = "No Budget Set"
+    if monthly_limit <= 0:
+        budget_status = "Budget Not Set"
 
     elif budget_usage < 80:
         budget_status = "Within Budget"
@@ -152,11 +152,11 @@ def build_financial_context(
     # ----------------------------
 
     return FinancialContext(
-        total_income=total_income,
-        total_expenses=total_expenses,
-        total_savings=total_savings,
+        total_income=round(total_income, 2),
+        total_expenses=round(total_expenses, 2),
+        total_savings=round(total_savings, 2),
         savings_rate=savings_rate,
-        monthly_limit=monthly_limit,
+        monthly_limit=round(monthly_limit, 2),
         budget_usage=budget_usage,
         health_score=health_score,
         budget_status=budget_status,
